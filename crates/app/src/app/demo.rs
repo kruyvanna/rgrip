@@ -554,11 +554,6 @@ impl App {
         false
     }
 
-    #[cfg(not(debug_assertions))]
-    fn demo_step(&mut self) -> bool {
-        false
-    }
-
     #[cfg(debug_assertions)]
     pub(super) fn demo_hook(&mut self) {
         self.demo_scene();

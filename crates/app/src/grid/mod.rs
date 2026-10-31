@@ -190,6 +190,7 @@ const PAD: f32 = 10.0;
 
 impl GridState {
     /// Screenshot scenes: show the Go to column popup with `query` typed.
+    #[cfg(debug_assertions)]
     pub fn open_goto(&mut self, query: &str) {
         self.goto = Some(Goto { query: query.to_string(), highlight: 0, focus: true });
     }
