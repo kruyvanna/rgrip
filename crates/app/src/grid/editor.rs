@@ -1,14 +1,26 @@
 use super::*;
 
 /// The in-cell text field. Enter (or clicking away) keeps the edit, Esc
-/// drops it; either way the editor closes.
+/// drops it; either way the editor closes. ⌘0 / Ctrl+0 (and ⌘⌫ on macOS)
+/// sets the cell to NULL.
 pub(super) fn cell_editor(ui: &mut Ui, ed: &mut CellEditor, original: Option<&str>, kind: Option<TemporalKind>) -> EditorOutcome {
-    let out = egui::TextEdit::singleline(&mut ed.text)
+    // Taken before the text field sees the keys (⌘⌫ would delete the line).
+    let set_null = ui.input_mut(|i| {
+        i.consume_key(egui::Modifiers::COMMAND, egui::Key::Num0) || (cfg!(target_os = "macos") && i.consume_key(egui::Modifiers::COMMAND, egui::Key::Backspace))
+    });
+    if set_null {
+        return EditorOutcome::Close(Some(GridEvent::Change { row: ed.row, col: ed.col, value: None }));
+    }
+    let mut field = egui::TextEdit::singleline(&mut ed.text)
         .font(TextStyle::Monospace)
         .frame(false)
         .margin(egui::Margin::ZERO)
-        .desired_width(f32::INFINITY)
-        .show(ui);
+        .desired_width(f32::INFINITY);
+    // An empty edit of a NULL stays NULL: say so.
+    if original.is_none() {
+        field = field.hint_text(RichText::new("NULL").color(theme::FAINT()));
+    }
+    let out = field.show(ui);
     let r = out.response;
     if std::mem::take(&mut ed.focus) {
         r.request_focus();

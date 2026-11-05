@@ -16,6 +16,7 @@ All notable changes to rgrip are documented here. The format is based on
 - Edit cells in console results, like in a table tab (double-click, or right-click → Edit cell / Set NULL), when the query reads a single table and includes its primary key. Columns that aren't read from the table (expressions) stay read-only; **Save rows** writes the changes in one transaction and reloads the page.
 - **Delete row** in console results too, when the query reads a single table and includes its primary key (`select * from t where …`). The page reloads afterwards.
 - Console results of a table without a primary key can be edited and deleted too when they include a unique column (e.g. ArcGIS `objectid` / `globalid`), as in table tabs. NOT NULL unique columns are preferred.
+- Set a cell to NULL from the keyboard: **⌘0** / **Ctrl+0** (and **⌘⌫** on macOS) while editing a cell, or **Delete** / **Backspace** on the clicked cell of a selected row. The empty editor of a NULL cell shows a faint `NULL`. Right-click → **Set NULL** works as before.
 
 ## [0.0.15-alpha] - 2026-10-26
 

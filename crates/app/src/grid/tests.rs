@@ -164,6 +164,48 @@ fn inline_edit() {
 }
 
 #[test]
+fn set_null_shortcuts() {
+    let rs = ResultSet {
+        columns: vec!["id".into(), "name".into()],
+        rows: (0..5).map(|i| vec![Some(i.to_string()), Some(format!("row {i}"))]).collect(),
+        ..Default::default()
+    };
+    let ctx = egui::Context::default();
+    let mut st = GridState::default();
+    let changes = BTreeMap::new();
+    let mut editor = None;
+    let mut t = 0.0;
+    let mut step = |events: Vec<egui::Event>, editor: &mut Option<CellEditor>, st: &mut GridState| {
+        t += 0.05;
+        frame_edit(&ctx, &rs, st, &changes, editor, events, t, &[None, None])
+    };
+    let key = |key, modifiers| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers };
+    step(vec![], &mut editor, &mut st);
+
+    // ⌘0 / Ctrl+0 while editing commits NULL.
+    editor = Some(CellEditor::open(1, 1, Some("row 1")));
+    step(vec![], &mut editor, &mut st);
+    match step(vec![key(egui::Key::Num0, egui::Modifiers::COMMAND)], &mut editor, &mut st) {
+        Some(GridEvent::Change { row: 1, col: 1, value: None }) => {}
+        _ => panic!("expected NULL"),
+    }
+    assert!(editor.is_none(), "the editor closes");
+
+    // Delete sets the clicked cell of the selected row to NULL.
+    st.selection = [2].into();
+    st.active_cell = Some((2, 1));
+    match step(vec![key(egui::Key::Delete, egui::Modifiers::NONE)], &mut editor, &mut st) {
+        Some(GridEvent::Change { row: 2, col: 1, value: None }) => {}
+        _ => panic!("expected NULL"),
+    }
+    // Not for another row's selection, or several rows.
+    st.selection = [3].into();
+    assert!(step(vec![key(egui::Key::Delete, egui::Modifiers::NONE)], &mut editor, &mut st).is_none());
+    st.selection = [2, 3].into();
+    assert!(step(vec![key(egui::Key::Delete, egui::Modifiers::NONE)], &mut editor, &mut st).is_none());
+}
+
+#[test]
 fn date_picker() {
     let rs = ResultSet {
         columns: vec!["id".into(), "due".into()],

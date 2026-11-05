@@ -27,6 +27,11 @@ use self::{columns::*, editor::*, goto::*, menus::*, paint::*, viewer::*};
 
 /// Characters of a value laid out in a cell; a cell shows one line anyway.
 const CELL_CHARS: usize = 240;
+/// Whether `col` holds geometries (those have no cell editor).
+fn cache_geom(state: &mut GridState, rs: &ResultSet, col: usize) -> bool {
+    state.cache(rs).geom_cols.contains(&col)
+}
+
 /// Characters shown in a hover tooltip.
 const HOVER_CHARS: usize = 2000;
 
@@ -38,6 +43,8 @@ pub struct GridState {
     anchor: Option<usize>,
     /// Column of the last right-clicked cell (for cell actions in the menu).
     menu_col: Option<usize>,
+    /// The last clicked cell, for Delete (set NULL) on a selected row.
+    active_cell: Option<(usize, usize)>,
     /// Frozen (pinned left) columns by name, in the order they were frozen.
     /// By name so they survive reloads and re-runs.
     pub frozen: Vec<String>,
@@ -241,6 +248,7 @@ pub fn show(
     }
     let selection = state.selection.clone();
     let mut clicked_row = None;
+    let mut clicked_cell = None;
     let mut menu_row = None;
     let geom = !rs.geometry_columns().is_empty();
     let mut menu_col = state.menu_col;
@@ -466,6 +474,9 @@ pub fn show(
                                 _ => {}
                             }
                         }
+                        if cell_resp.clicked() {
+                            clicked_cell = Some((i, col));
+                        }
                         if cell_resp.secondary_clicked() {
                             menu_col = Some(col);
                         }
@@ -528,7 +539,10 @@ pub fn show(
                                 *e.editor = Some(CellEditor::open(i, col, value));
                                 ui.close();
                             }
-                            if crate::icons::menu_item(ui, crate::icons::Svg::Ban, "Set NULL", value.is_some()).clicked() {
+                            if crate::icons::menu_item(ui, crate::icons::Svg::Ban, "Set NULL", value.is_some())
+                                .on_hover_text("Or Delete on a selected cell, ⌘0 while editing")
+                                .clicked()
+                            {
                                 event = Some(GridEvent::Change { row: i, col, value: None });
                                 ui.close();
                             }
@@ -725,6 +739,28 @@ pub fn show(
     if let Some(i) = menu_row.filter(|i| !state.selection.contains(i)) {
         state.selection = [i].into();
         state.anchor = Some(i);
+    }
+    if let Some(cell) = clicked_cell {
+        state.active_cell = Some(cell);
+    }
+    // Delete / Backspace on the selected row's clicked cell sets it to NULL
+    // (a pending change, like the menu's Set NULL). Not while a text field
+    // has focus: that includes the cell editor.
+    if event.is_none()
+        && let (Some(e), Some((row, col))) = (edit.as_ref(), state.active_cell)
+        && state.selection.len() == 1
+        && state.selection.contains(&row)
+        && row < rs.rows.len()
+        && col < rs.columns.len()
+        && !cache_geom(state, rs, col)
+        && e.can_edit(row, col)
+        && ui.ctx().memory(|m| m.focused().is_none())
+        && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete) || i.consume_key(egui::Modifiers::NONE, egui::Key::Backspace))
+    {
+        let current = e.changes.get(&(row, col)).map_or(rs.rows[row][col].as_deref(), |v| v.as_deref());
+        if current.is_some() {
+            event = Some(GridEvent::Change { row, col, value: None });
+        }
     }
     if opened_menu.is_some() && event.is_none() && !source.relations.is_empty() {
         event = Some(GridEvent::RowsMenu { rows: state.selection.iter().copied().collect() });
