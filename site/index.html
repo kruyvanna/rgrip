@@ -131,13 +131,21 @@
       <div class="wrap">
         <h2 id="features-h" class="center">And the everyday things</h2>
         <dl class="list">
-          <div><dt>SQL console</dt><dd>Autocomplete, a formatter, slash commands like <code>/count</code>, <kbd>⌘/</kbd> to comment, and click a header to sort.</dd></div>
-          <div><dt>Edit in place</dt><dd>Double-click a cell. Changes save in one transaction.</dd></div>
-          <div><dt>Edit table</dt><dd>Columns, types, defaults and the key, with the SQL shown first.</dd></div>
-          <div><dt>Relations</dt><dd>Follow foreign keys, or ones inferred from column names.</dd></div>
+          <div><dt>SQL console</dt><dd>Autocomplete, a formatter, slash commands you can edit or add to, find and replace, <kbd>⌘/</kbd> to comment, and click a header to sort.</dd></div>
+          <div><dt>Explain</dt><dd><kbd>⌘E</kbd> shows the plan as a tree without running it. <kbd>⇧⌘E</kbd> adds real timings and flags bad row estimates.</dd></div>
+          <div><dt>Query history</dt><dd>Every run is kept per connection. Search it, reopen a query in a console, or copy it.</dd></div>
+          <div><dt>Edit in place</dt><dd>Double-click a cell in a table or a query result. Add, duplicate and delete rows. Changes save in one transaction.</dd></div>
+          <div><dt>Edit table</dt><dd>Columns, types, defaults and the key, with the SQL shown first. Add a key to tables that have none.</dd></div>
+          <div><dt>Relations</dt><dd>Follow foreign keys, or ones inferred from column names, from any row.</dd></div>
+          <div><dt>Schema diagram</dt><dd>An ER diagram of a schema. Drag the boxes; positions are remembered.</dd></div>
+          <div><dt>Activity</dt><dd>Live sessions from <code>pg_stat_activity</code>, with blockers marked. Cancel a query or end a session.</dd></div>
+          <div><dt>Around the grid</dt><dd>Filter by a cell's value, freeze or reorder columns, jump to one with <kbd>⌘J</kbd>, and view JSON indented.</dd></div>
           <div><dt>Safe on production</dt><dd>Colored connections, read-only mode, and a check before risky statements.</dd></div>
           <div><dt>Connections</dt><dd>SSL up to verify-full, SSH tunnels, passwords in the Keychain.</dd></div>
-          <div><dt>Export</dt><dd>CSV, JSON, GeoJSON, Markdown, SQL or SVG, or copy rows as an image.</dd></div>
+          <div><dt>Explorer</dt><dd>Folders, pinned connections, saved queries, and a jump list (<kbd>⌘K</kbd>) for tabs you come back to.</dd></div>
+          <div><dt>Cloud sync</dt><dd>Connections, saved queries and settings kept the same across Macs through Google Drive, encrypted with your passphrase.</dd></div>
+          <div><dt>Export</dt><dd>CSV, TSV, JSON, GeoJSON, Markdown, SQL or SVG, or copy rows as an image or for an AI agent.</dd></div>
+          <div><dt>Themes</dt><dd>Dark, light or follow the system.</dd></div>
           <div><dt>Small</dt><dd>One native Rust binary, about a 10 MB download. Updates from inside the app.</dd></div>
         </dl>
         <p class="more"><a href="features.html">All features<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a></p>
