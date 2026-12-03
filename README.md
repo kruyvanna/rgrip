@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://yoouTaro.github.io/rgrip/">Website</a> ·
+  <a href="https://rgrip.lumasystem.com/">Website</a> ·
   <a href="https://github.com/yoouTaro/rgrip/releases">Download</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
