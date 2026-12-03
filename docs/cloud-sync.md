@@ -10,8 +10,11 @@ queries, slash commands and diagram layouts in step across machines.
   "only this Mac changed", "only the cloud changed" or "both" without
   downloading. Both → you choose which side to keep.
 - A download first saves what it replaces in `sync-backup/` (last 5).
-- `sync.toml` (0600) holds the Google refresh token, the passphrase and the
-  last-synced fingerprint, like `connections.toml` holds passwords.
+- The passphrase and the Google tokens are kept in the macOS Keychain (item
+  `dev.rgrip.rgrip.cloud-sync`). `sync.toml` (0600) holds only the account
+  email and the last-synced fingerprint. If the Keychain can't be used, the
+  secrets stay in `sync.toml` instead, and move to the Keychain on the next
+  save. An older `sync.toml` that holds them is migrated the same way.
 
 ## Setting up the Google client (maintainers)
 

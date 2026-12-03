@@ -11,9 +11,11 @@
 pub mod bundle;
 pub mod crypt;
 pub mod google;
+pub mod secrets;
 
 use crate::config;
 use bundle::Bundle;
+use secrets::{Keychain, SecretStore, Secrets};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -157,12 +159,13 @@ fn backup(dir: &Path, current: &Bundle) -> Result<(), String> {
 }
 
 /// What is remembered between runs: the sign-in, the passphrase and the last
-/// sync. Holds secrets, so the file is private (0600) like `connections.toml`.
+/// sync. The secrets in it go to the Keychain ([`secrets`]); the rest is
+/// `sync.toml`, private (0600) like `connections.toml`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SyncConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub google: Option<google::GoogleAuth>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub passphrase: String,
     /// Fingerprint of the setup at the last sync.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -170,6 +173,43 @@ pub struct SyncConfig {
     /// Unix seconds of the last sync.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_synced: Option<u64>,
+}
+
+impl SyncConfig {
+    fn secrets(&self) -> Secrets {
+        let g = self.google.as_ref();
+        Secrets {
+            passphrase: self.passphrase.clone(),
+            refresh_token: g.map(|g| g.refresh_token.clone()).unwrap_or_default(),
+            access_token: g.map(|g| g.access_token.clone()).unwrap_or_default(),
+        }
+    }
+
+    /// Fill what the file doesn't have from `s`.
+    fn fill_from(&mut self, s: Secrets) {
+        if self.passphrase.is_empty() {
+            self.passphrase = s.passphrase;
+        }
+        if let Some(g) = &mut self.google {
+            if g.refresh_token.is_empty() {
+                g.refresh_token = s.refresh_token;
+            }
+            if g.access_token.is_empty() {
+                g.access_token = s.access_token;
+            }
+        }
+    }
+
+    /// Without the secrets, for the file.
+    fn without_secrets(&self) -> SyncConfig {
+        let mut c = self.clone();
+        c.passphrase.clear();
+        if let Some(g) = &mut c.google {
+            g.refresh_token.clear();
+            g.access_token.clear();
+        }
+        c
+    }
 }
 
 fn dir() -> Result<PathBuf, String> {
@@ -180,19 +220,44 @@ fn config_file() -> Result<PathBuf, String> {
     Ok(dir()?.join("sync.toml"))
 }
 
-pub fn load_config() -> SyncConfig {
-    config_file().ok().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| toml::from_str(&s).ok()).unwrap_or_default()
+/// Read `path`, taking secrets the file lacks from `store`. A file that
+/// still holds secrets (an older version, or the Keychain was unavailable)
+/// keeps working and moves to the store on the next save.
+fn load_config_with(path: &Path, store: &impl SecretStore) -> SyncConfig {
+    let mut cfg: SyncConfig = std::fs::read_to_string(path).ok().and_then(|s| toml::from_str(&s).ok()).unwrap_or_default();
+    if let Some(s) = store.get() {
+        cfg.fill_from(s);
+    }
+    cfg
 }
 
-pub fn save_config(cfg: &SyncConfig) -> Result<(), String> {
-    let path = config_file()?;
-    config::write_toml(&path, cfg)?;
+/// Secrets to `store` and the rest to `path`. If the store refuses, the
+/// secrets stay in the file rather than being lost.
+fn save_config_with(path: &Path, store: &impl SecretStore, cfg: &SyncConfig) -> Result<(), String> {
+    let secrets = cfg.secrets();
+    let file = if secrets.is_empty() {
+        store.delete();
+        cfg.clone()
+    } else if store.set(&secrets).is_ok() {
+        cfg.without_secrets()
+    } else {
+        cfg.clone()
+    };
+    config::write_toml(path, &file)?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
     }
     Ok(())
+}
+
+pub fn load_config() -> SyncConfig {
+    config_file().map(|p| load_config_with(&p, &Keychain::new())).unwrap_or_default()
+}
+
+pub fn save_config(cfg: &SyncConfig) -> Result<(), String> {
+    save_config_with(&config_file()?, &Keychain::new(), cfg)
 }
 
 /// Sign in to Google Drive; `open` shows the consent page. Returns the account.
@@ -360,6 +425,86 @@ mod tests {
         }
         assert_eq!(std::fs::read_dir(d.join("sync-backup")).unwrap().count(), KEEP_BACKUPS);
         let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// A keychain in memory; `refuse` makes it fail like a locked one.
+    #[derive(Default)]
+    struct FakeStore {
+        held: std::cell::RefCell<Option<Secrets>>,
+        refuse: bool,
+    }
+
+    impl SecretStore for FakeStore {
+        fn get(&self) -> Option<Secrets> {
+            self.held.borrow().clone()
+        }
+        fn set(&self, s: &Secrets) -> Result<(), String> {
+            if self.refuse {
+                return Err("locked".into());
+            }
+            *self.held.borrow_mut() = Some(s.clone());
+            Ok(())
+        }
+        fn delete(&self) {
+            *self.held.borrow_mut() = None;
+        }
+    }
+
+    fn sample() -> SyncConfig {
+        SyncConfig {
+            google: Some(google::GoogleAuth { email: "a@b.c".into(), refresh_token: "rt-secret".into(), access_token: "at-secret".into(), expires_at: 9 }),
+            passphrase: "pp-secret".into(),
+            base: Some("h".into()),
+            last_synced: Some(5),
+        }
+    }
+
+    #[test]
+    fn secrets_go_to_the_store_and_not_the_file() {
+        let dir = std::env::temp_dir().join(format!("rgrip-secrets-store-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("sync.toml");
+        let store = FakeStore::default();
+        save_config_with(&path, &store, &sample()).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(!text.contains("secret"), "{text}");
+        assert!(text.contains("a@b.c") && text.contains("last_synced"));
+        assert_eq!(load_config_with(&path, &store), sample());
+
+        // Disconnect: nothing left in either place.
+        save_config_with(&path, &store, &SyncConfig::default()).unwrap();
+        assert_eq!(store.get(), None);
+        assert_eq!(load_config_with(&path, &store), SyncConfig::default());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_locked_keychain_falls_back_to_the_file() {
+        let dir = std::env::temp_dir().join(format!("rgrip-secrets-fallback-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("sync.toml");
+        let locked = FakeStore { refuse: true, ..Default::default() };
+        save_config_with(&path, &locked, &sample()).unwrap();
+        assert!(std::fs::read_to_string(&path).unwrap().contains("pp-secret"));
+        assert_eq!(load_config_with(&path, &locked), sample());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_older_file_with_secrets_moves_to_the_store_on_save() {
+        let dir = std::env::temp_dir().join(format!("rgrip-secrets-migrate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("sync.toml");
+        let old = "passphrase = \"pp-secret\"\nbase = \"h\"\nlast_synced = 5\n\n[google]\nemail = \"a@b.c\"\nrefresh_token = \"rt-secret\"\naccess_token = \"at-secret\"\nexpires_at = 9\n";
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(&path, old).unwrap();
+        let store = FakeStore::default();
+        let cfg = load_config_with(&path, &store);
+        assert_eq!(cfg, sample());
+        save_config_with(&path, &store, &cfg).unwrap();
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("secret"));
+        assert_eq!(load_config_with(&path, &store), sample());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

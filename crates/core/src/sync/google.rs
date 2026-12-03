@@ -42,8 +42,10 @@ fn client_credentials() -> Result<(String, String), String> {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GoogleAuth {
     pub email: String,
+    /// Kept in the Keychain, not in the file (see [`super::secrets`]).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub refresh_token: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub access_token: String,
     /// Unix seconds.
     #[serde(default)]
