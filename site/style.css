@@ -180,3 +180,13 @@ h2{margin:0 0 16px;font-size:clamp(30px,3.6vw,44px);line-height:1.08;font-weight
 .alt{margin:20px auto 0;max-width:30em;color:var(--faint);font-size:14px}
 .get .alt a{color:var(--text);text-decoration-color:var(--line-2);text-underline-offset:3px}
 .get .alt a:hover{text-decoration-color:var(--text)}
+
+.prose{padding-bottom:64px}
+.prose h2{font-size:1.25rem;margin:2.2em 0 .5em}
+.prose p,.prose li{color:var(--muted,inherit);line-height:1.65;max-width:42em}
+.prose ul{padding-left:1.2em}
+.prose li{margin:.4em 0}
+.prose strong{color:var(--text)}
+.prose a{color:var(--text);text-decoration-color:var(--line-2);text-underline-offset:3px}
+.prose a:hover{text-decoration-color:var(--text)}
+.prose code{font-family:var(--mono,ui-monospace,monospace);font-size:.9em}
