@@ -173,6 +173,9 @@ pub async fn authorize(open: impl FnOnce(&str)) -> Result<GoogleAuth, String> {
         ("client_secret", &client_secret),
     ])
     .await?;
+    if !grants_drive(tokens.scope.as_deref()) {
+        return Err("rgrip wasn't given access to its Drive folder. On Google's consent page, tick \"See, create, and delete its own configuration data in your Google Drive\" and try again.".into());
+    }
     let refresh_token = tokens.refresh_token.filter(|t| !t.is_empty()).ok_or("Google didn't return a refresh token")?;
     let mut auth = GoogleAuth { email: String::new(), refresh_token, access_token: tokens.access_token, expires_at: now() + tokens.expires_in.saturating_sub(60) };
     auth.email = userinfo(&auth.access_token).await.unwrap_or_default();
@@ -186,6 +189,10 @@ struct TokenResponse {
     expires_in: u64,
     #[serde(default)]
     refresh_token: Option<String>,
+    /// Space-separated scopes actually granted: Google's consent page lets
+    /// the user untick individual permissions.
+    #[serde(default)]
+    scope: Option<String>,
 }
 
 async fn token_request(form: &[(&str, &str)]) -> Result<TokenResponse, String> {
@@ -201,6 +208,11 @@ async fn token_request(form: &[(&str, &str)]) -> Result<TokenResponse, String> {
         });
     }
     serde_json::from_str(&body).map_err(|e| format!("Unexpected answer from Google: {e}"))
+}
+
+/// Whether the granted scopes (`None`: not reported) include the app-data folder.
+fn grants_drive(scope: Option<&str>) -> bool {
+    scope.is_none_or(|s| s.split_whitespace().any(|p| p == "https://www.googleapis.com/auth/drive.appdata"))
 }
 
 async fn userinfo(access_token: &str) -> Result<String, String> {
@@ -330,6 +342,13 @@ mod tests {
         assert_eq!(parse_redirect("GET /?error=access_denied&state=s1 HTTP/1.1"), Redirect::Denied("access_denied".into()));
         assert_eq!(parse_redirect("GET /favicon.ico HTTP/1.1"), Redirect::Other);
         assert_eq!(parse_redirect(""), Redirect::Other);
+    }
+
+    #[test]
+    fn unticked_drive_permission_is_caught() {
+        assert!(!grants_drive(Some("email https://www.googleapis.com/auth/userinfo.email openid")));
+        assert!(grants_drive(Some("openid https://www.googleapis.com/auth/drive.appdata email")));
+        assert!(grants_drive(None));
     }
 
     #[test]
