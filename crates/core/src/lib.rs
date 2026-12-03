@@ -23,6 +23,7 @@ pub mod relations;
 pub mod safety;
 pub mod sql;
 pub mod ssh;
+pub mod sync;
 pub mod update;
 
 pub use model::*;

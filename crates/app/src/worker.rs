@@ -73,6 +73,10 @@ pub enum Cmd {
     /// Add a primary key to a table tab's table.
     AddKey { conn: ConnId, tab: TabId, sql: String },
     Cancel(ConnId, Option<String>),
+    /// Sign in to Google Drive for cloud sync (opens the browser).
+    SyncConnect,
+    /// Compare, push or pull the synced setup.
+    Sync(rgrip_core::sync::Action),
     /// Look for a newer release.
     CheckUpdate,
     /// Download, verify and install a release over `app`.
@@ -124,6 +128,9 @@ pub enum Ev {
     ImportProgress { conn: ConnId, rows: usize },
     /// Rows imported, or why nothing was (the import is rolled back).
     ImportDone { conn: ConnId, schema: String, table: String, result: Result<usize, String> },
+    /// The Google account that was connected, or why not.
+    SyncConnected(Result<String, String>),
+    SyncDone { action: rgrip_core::sync::Action, result: Result<rgrip_core::sync::Report, String> },
     UpdateChecked(Result<Option<rgrip_core::update::Release>, String>),
     /// The bundle that was updated (ready to relaunch), or an error.
     UpdateInstalled(Result<std::path::PathBuf, String>),
@@ -491,6 +498,17 @@ async fn handle(cmd: Cmd, conns: Conns, emit: Emitter) {
                 },
             };
             emit.send(Ev::ImportDone { conn, schema: request.schema, table: request.table, result });
+        }
+        Cmd::SyncConnect => {
+            let result = rgrip_core::sync::connect_google(|url| {
+                let _ = std::process::Command::new("open").arg(url).spawn();
+            })
+            .await;
+            emit.send(Ev::SyncConnected(result));
+        }
+        Cmd::Sync(action) => {
+            let result = rgrip_core::sync::run_google(action).await;
+            emit.send(Ev::SyncDone { action, result });
         }
         Cmd::CheckUpdate => emit.send(Ev::UpdateChecked(rgrip_core::update::check().await)),
         Cmd::InstallUpdate { release, app } => {

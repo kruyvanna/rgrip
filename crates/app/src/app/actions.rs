@@ -164,6 +164,7 @@ impl App {
             Action::EditCommands => {
                 self.commands_editor = Some(CommandsEditor { list: rgrip_core::commands::active().to_vec(), selected: 0, error: None, preview_args: String::new() });
             }
+            Action::OpenSync => self.open_sync(),
             Action::NewCommand(name) => {
                 let mut list = rgrip_core::commands::active().to_vec();
                 let name = if name.is_empty() { format!("cmd{}", list.len() + 1) } else { name.to_ascii_lowercase() };

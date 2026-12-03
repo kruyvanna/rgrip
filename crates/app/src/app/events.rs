@@ -409,6 +409,8 @@ impl App {
                         Err(e) => (format!("Export failed: {e}"), theme::ERROR(), Instant::now()),
                     });
                 }
+                Ev::SyncConnected(result) => self.on_sync_connected(result),
+                Ev::SyncDone { action, result } => self.on_sync_done(action, result),
                 Ev::UpdateChecked(result) => {
                     let manual = matches!(self.update, UpdateState::Checking { manual: true });
                     self.update = match result {

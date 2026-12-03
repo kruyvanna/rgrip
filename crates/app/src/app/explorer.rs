@@ -396,6 +396,10 @@ impl App {
                 actions.push(Action::EditCommands);
                 ui.close();
             }
+            if ui.button("Cloud sync…").on_hover_text("Keep connections, settings and saved queries in sync through Google Drive").clicked() {
+                actions.push(Action::OpenSync);
+                ui.close();
+            }
             ui.separator();
             menu_heading(ui, "Updates");
             let busy = matches!(self.update, UpdateState::Checking { .. } | UpdateState::Installing(_));

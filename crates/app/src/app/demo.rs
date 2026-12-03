@@ -90,6 +90,11 @@ impl App {
                 ed.preview_args = args;
             }
         }
+        // `RGRIP_DEMO_SYNC=conflict|synced`: the Cloud sync dialog, once.
+        static SYNC_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if let Some(kind) = env("RGRIP_DEMO_SYNC") && !SYNC_SHOWN.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            self.sync_dialog = Some(super::cloud_sync::SyncDialog::demo(kind == "conflict"));
+        }
         if let (Some(list), Some(c)) = (env("RGRIP_DEMO_EXPAND"), self.conns.first()) {
             let id = c.cfg.id.clone();
             self.expanded.insert(format!("c/{id}"));

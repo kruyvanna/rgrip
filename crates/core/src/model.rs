@@ -40,7 +40,7 @@ pub enum SshAuth {
 }
 
 /// Optional SSH tunnel: the database host/port are reached from the SSH server.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SshConfig {
     pub enabled: bool,
@@ -110,7 +110,7 @@ impl ConnColor {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ConnectionConfig {
     pub id: String,
     pub name: String,

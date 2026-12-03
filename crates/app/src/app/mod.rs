@@ -18,6 +18,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 mod actions;
+mod cloud_sync;
 mod console;
 mod demo;
 mod dialog;
@@ -31,7 +32,7 @@ mod tabs;
 mod ui;
 mod workspace;
 
-use self::{console::*, demo::*, explorer::*, modals::*, table::*, tabs::*, ui::*};
+use self::{cloud_sync::SyncDialog, console::*, demo::*, explorer::*, modals::*, table::*, tabs::*, ui::*};
 pub(crate) use self::explorer::menu_layout;
 pub(crate) use self::ui::plural;
 
@@ -688,6 +689,8 @@ enum Action {
     SetAutoUpdate(bool),
     /// Open the slash command editor (Settings).
     EditCommands,
+    /// Open the cloud sync dialog (Settings).
+    OpenSync,
     /// The slash command editor on a new command with this name (empty: a generated one).
     NewCommand(String),
     CheckUpdate,
@@ -956,6 +959,8 @@ pub struct App {
     scroll_to_row: Option<(String, Option<Align>)>,
     /// Slash command editor (Settings), while open.
     commands_editor: Option<CommandsEditor>,
+    /// The Cloud sync dialog, while open.
+    sync_dialog: Option<SyncDialog>,
     /// The Import data dialog, while open.
     import: Option<crate::import::ImportDialog>,
     table_editor: Option<crate::table_edit::TableEditor>,
@@ -1037,6 +1042,7 @@ impl App {
             demo_play: None,
             demo_input: Vec::new(),
             commands_editor: None,
+            sync_dialog: None,
             import: None,
             table_editor: None,
             history: None,
@@ -1173,6 +1179,7 @@ impl eframe::App for App {
         self.name_prompt_ui(ctx);
         self.confirm_ui(ctx);
         self.commands_editor_ui(ctx);
+        self.sync_ui(ctx);
         self.import_ui(ctx);
         self.table_editor_ui(ctx);
         self.history_ui(ctx);
